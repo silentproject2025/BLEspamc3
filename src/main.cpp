@@ -359,7 +359,6 @@ static bool bleBegin() {
     if (!pAdv) return false;
 
     uint16_t intervalUnits = (uint16_t)constrain((gCfg.adv_ms * 1000UL) / 625UL, 32UL, 1600UL);
-    pAdv->setAdvertisementType(BLE_GAP_CONN_MODE_UND);
     pAdv->setMinInterval(intervalUnits);
     pAdv->setMaxInterval(intervalUnits);
     sAdvRunning = false;
@@ -388,14 +387,10 @@ static bool sendOneAdvPacket(bool rotateMac) {
     if (pktLen == 0) return false;
 
     NimBLEAdvertisementData advData;
-#if defined(CONFIG_BT_NIMBLE_MAX_CONNECTIONS) && defined(NIMBLE_CPP_VERSION)
     advData.addData(pktBuf, pktLen);
-#else
-    advData.addData(std::string(reinterpret_cast<const char *>(pktBuf), pktLen));
-#endif
     pAdv->setAdvertisementData(advData);
 
-    if (!pAdv->start(0)) return false;
+    if (!pAdv->start()) return false;
     sAdvRunning = true;
     return true;
 }
