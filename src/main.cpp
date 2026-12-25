@@ -4,6 +4,7 @@
 #include <Preferences.h>
 #include <NimBLEDevice.h>
 #include <esp_system.h>
+#include <string>
 
 // ============================================================================
 // Pin Hardware (ESP32-C3)
@@ -146,7 +147,7 @@ static void fastRandomMac(uint8_t mac[6]) {
     mac[2] = (uint8_t)(r1 >> 16);
     mac[3] = (uint8_t)(r1 >> 24);
     mac[4] = (uint8_t)(r2 & 0xFF);
-    mac[5] = ((uint8_t)(r2 >> 8)) | 0xC0; // Static random address
+    mac[5] = ((uint8_t)(r2 >> 8)) | 0xC0;
 }
 
 static const char *txLabel(BleSpamTxPower p) {
@@ -387,10 +388,14 @@ static bool sendOneAdvPacket(bool rotateMac) {
     if (pktLen == 0) return false;
 
     NimBLEAdvertisementData advData;
+#if defined(CONFIG_BT_NIMBLE_MAX_CONNECTIONS) && defined(NIMBLE_CPP_VERSION)
     advData.addData(pktBuf, pktLen);
+#else
+    advData.addData(std::string(reinterpret_cast<const char *>(pktBuf), pktLen));
+#endif
     pAdv->setAdvertisementData(advData);
 
-    if (!pAdv->start()) return false;
+    if (!pAdv->start(0)) return false;
     sAdvRunning = true;
     return true;
 }
