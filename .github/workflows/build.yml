@@ -1,4 +1,4 @@
-name: Build ESP32-C3 
+name: Build ESP32-C3
 
 on:
   push:
@@ -13,5 +13,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install --upgrade platformio
-      - run: pio run
+
+      - run: pip install --upgrade platformio esptool
+
+      - name: Build firmware
+        run: pio run
+
+      - name: Merge binaries into a single flashable image
+        run: |
+          set -e
+          BUILD_DIR=".pio/build/esp32c3"
+
+          BOOTLOADER="$BUILD_DIR/bootloader.bin"
+          PARTITIONS="$BUILD_DIR/partitions.bin"
+          FIRMWARE="$BUILD_DIR/firmware.bin"
+
+          # boot_app0.bin ships with the Arduino framework package, not the build dir
+          BOOT_APP0=$(find ~/.platformio/packages -type f -name "boot_app0.bin" | head -n 1)
+
+          echo "bootloader: $BOOTLOADER"
+          echo "partitions: $PARTITIONS"
+          echo "firmware:   $FIRMWARE"
+          echo "boot_app0:  $BOOT_APP0"
+
+          esptool.py --chip esp32c3 merge_bin \
+            -o "$BUILD_DIR/merged.bin" \
+            --flash_mode dio \
+            --flash_freq 80m \
+            --flash_size 4MB \
+            0x0000 "$BOOTLOADER" \
+            0x8000 "$PARTITIONS" \
+            0xe000 "$BOOT_APP0" \
+            0x10000 "$FIRMWARE"
+
+          mkdir -p artifact_out
+          cp "$BUILD_DIR/merged.bin" artifact_out/merged.bin
+
+      - name: Upload merged.bin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged-bin
+          path: artifact_out/merged.bin
+          if-no-files-found: error
